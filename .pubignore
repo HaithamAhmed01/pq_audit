@@ -1,3 +1,6 @@
 tool/
 .github/
 test/fixtures/
+security_review/
+SECURITY_REVIEW.md
+leads.tsv

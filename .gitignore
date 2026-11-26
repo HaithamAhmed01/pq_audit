@@ -3,3 +3,8 @@ build/
 !test/fixtures/sample_app/build/
 *.cdx.json
 *.sarif
+
+# Local security review reports (not for the repo or pub.dev)
+security_review/
+SECURITY_REVIEW.md
+leads.tsv
