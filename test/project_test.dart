@@ -84,17 +84,23 @@ void main() {
         expect(r.warnings.single, contains('pubspec.lock'));
       });
 
-      test('hostile file names cannot inject terminal escapes', () {
-        write(
-          'lib/\x1b[2Jevil.dart',
-          "import 'package:pointycastle/export.dart';\nfinal s = RSASigner;",
-        );
-        final r = const ProjectScanner().scan(tmp.path);
-        expect(r.findings, hasLength(1));
-        expect(buildText(r), isNot(contains('\x1b')));
-        final sarif = jsonEncode(buildSarif(r));
-        expect(sarif, contains('%1B%5B2Jevil.dart'));
-      });
+      test(
+        'hostile file names cannot inject terminal escapes',
+        () {
+          write(
+            'lib/\x1b[2Jevil.dart',
+            "import 'package:pointycastle/export.dart';\nfinal s = RSASigner;",
+          );
+          final r = const ProjectScanner().scan(tmp.path);
+          expect(r.findings, hasLength(1));
+          expect(buildText(r), isNot(contains('\x1b')));
+          final sarif = jsonEncode(buildSarif(r));
+          expect(sarif, contains('%1B%5B2Jevil.dart'));
+        },
+        skip: Platform.isWindows
+            ? 'Windows forbids control characters in file names'
+            : false,
+      );
 
       test('string literals that match rules are redacted, not echoed', () {
         write('lib/a.dart', '''

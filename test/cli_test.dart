@@ -1,3 +1,7 @@
+// Each test spawns the CLI in JIT mode; slow CI runners exceed the 30 s default.
+@Timeout(Duration(minutes: 3))
+library;
+
 import 'dart:convert';
 import 'dart:io';
 
