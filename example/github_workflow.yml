@@ -1,0 +1,37 @@
+# Copy to .github/workflows/pq_audit.yml in your Flutter app.
+# Actions are pinned to full commit SHAs (tags can be moved). Let Dependabot
+# (package-ecosystem: github-actions) keep them current.
+name: pq_audit
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  cbom:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # upload SARIF only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+      - run: dart pub global activate pq_audit 0.1.0
+      - run: >-
+          dart pub global run pq_audit
+          --cbom cbom.cdx.json --sarif pq_audit.sarif --fail-on critical
+      - if: always()
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: pq_audit.sarif
+          category: pq_audit
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cbom
+          path: cbom.cdx.json

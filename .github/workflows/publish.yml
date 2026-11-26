@@ -1,0 +1,18 @@
+# Publishes to pub.dev with OIDC: no long-lived token stored anywhere.
+# Enable "Automated publishing" on pub.dev for this repository with tag
+# pattern v{{version}} and require the `pub.dev` environment approval.
+name: publish
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    permissions:
+      id-token: write
+    uses: dart-lang/setup-dart/.github/workflows/publish.yml@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+    with:
+      environment: pub.dev

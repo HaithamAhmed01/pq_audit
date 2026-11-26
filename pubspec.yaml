@@ -1,0 +1,22 @@
+name: pq_audit
+description: >-
+  Cryptography Bill of Materials (CBOM) scanner for Dart and Flutter projects.
+  Finds quantum-vulnerable crypto in Dart, Kotlin, Java, Swift and lockfiles,
+  and emits CycloneDX 1.6 CBOM and SARIF 2.1.0.
+version: 0.1.0
+repository: https://github.com/Shalaby-VBS/pq_audit
+topics: [cryptography, security, post-quantum, cbom, sarif]
+
+environment:
+  sdk: ^3.8.0
+
+executables:
+  pq_audit:
+dependencies:
+  analyzer: ^14.7.0
+  args: ^2.7.0
+  path: ^1.9.1
+  yaml: ^3.1.4
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.33.0

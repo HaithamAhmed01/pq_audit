@@ -1,0 +1,6 @@
+## 0.1.0
+
+- Initial release: Dart, Kotlin/Java, Swift/Objective-C, network security
+  config, `Info.plist` and `pubspec.lock` scanners.
+- CycloneDX 1.6 CBOM, SARIF 2.1.0 and terminal output.
+- Rules `PQA001`–`PQA005` with per-finding quantum-risk scores.
