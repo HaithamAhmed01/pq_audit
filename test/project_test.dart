@@ -51,14 +51,12 @@ void main() {
       test('symlinks are never followed', () {
         final outside = Directory.systemTemp.createTempSync('pq_outside_');
         addTearDown(() => outside.deleteSync(recursive: true));
-        File(
-          p.join(outside.path, 'secret.dart'),
-        ).writeAsStringSync('final s = RSASigner;');
+        File(p.join(outside.path, 'secret.dart'))
+            .writeAsStringSync('final s = RSASigner;');
         Directory(p.join(tmp.path, 'lib')).createSync();
         Link(p.join(tmp.path, 'lib', 'out')).createSync(outside.path);
-        Link(
-          p.join(tmp.path, 'lib', 'f.dart'),
-        ).createSync(p.join(outside.path, 'secret.dart'));
+        Link(p.join(tmp.path, 'lib', 'f.dart'))
+            .createSync(p.join(outside.path, 'secret.dart'));
         final r = const ProjectScanner().scan(tmp.path);
         expect(r.findings, isEmpty);
         expect(r.filesScanned, 0);

@@ -26,6 +26,7 @@ jobs:
           sdk: ${{ matrix.sdk }}
       - run: dart pub get --enforce-lockfile
       - run: dart format --output=none --set-exit-if-changed bin lib test/*.dart
+        shell: bash # glob must expand on Windows too (fixtures hold an unparsable file on purpose)
       - run: dart analyze --fatal-infos
       - run: dart test
       - run: dart pub publish --dry-run

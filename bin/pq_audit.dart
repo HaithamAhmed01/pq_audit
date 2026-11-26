@@ -53,9 +53,8 @@ Future<int> run(List<String> args, IOSink out, IOSink err) async {
 
   final ScanResult result;
   try {
-    result = ProjectScanner(
-      maxFiles: maxFiles,
-    ).scan(opts.rest.isEmpty ? '.' : opts.rest.single);
+    result = ProjectScanner(maxFiles: maxFiles)
+        .scan(opts.rest.isEmpty ? '.' : opts.rest.single);
   } on ArgumentError catch (e) {
     err.writeln('pq_audit: ${e.message}: ${e.invalidValue}');
     return 2;
