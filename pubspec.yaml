@@ -8,7 +8,7 @@ repository: https://github.com/Shalaby-VBS/pq_audit
 topics: [cryptography, security, post-quantum, cbom, sarif]
 
 environment:
-  sdk: ^3.8.0
+  sdk: ^3.13.0
 
 executables:
   pq_audit:
