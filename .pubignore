@@ -1,7 +1,7 @@
 # .pubignore replaces .gitignore for `dart pub publish`, so generated output is repeated here.
 build/
 coverage/
-doc/api/
+doc/
 *.cdx.json
 *.sarif
 *.log

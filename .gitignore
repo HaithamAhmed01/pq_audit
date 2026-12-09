@@ -28,3 +28,6 @@ venv/
 security_review/
 SECURITY_REVIEW.md
 leads.tsv
+
+# README images live on the orphan `assets` branch, not in the code
+doc/banner.*
