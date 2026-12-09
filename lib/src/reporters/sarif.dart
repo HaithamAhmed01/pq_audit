@@ -9,6 +9,15 @@ import '../version.dart';
 Map<String, Object?> buildSarif(ScanResult result) {
   final issues = result.issues;
   final rules = Rule.values;
+  // Numbered per key, so two identical calls in one file stay two alerts
+  // while the fingerprint still survives line shifts.
+  final counts = <String, int>{};
+  String fingerprint(Finding f) {
+    final key =
+        '${f.effectiveRule!.id}:${f.path}:${f.algorithm?.id ?? 'pin'}:${f.detector}';
+    return '$key:${counts.update(key, (n) => n + 1, ifAbsent: () => 1)}';
+  }
+
   return {
     r'$schema': 'https://json.schemastore.org/sarif-2.1.0.json',
     'version': '2.1.0',
@@ -28,9 +37,9 @@ Map<String, Object?> buildSarif(ScanResult result) {
                   'shortDescription': {'text': r.title},
                   'fullDescription': {'text': r.help},
                   'help': {'text': r.help},
-                  'defaultConfiguration': {'level': _level(_ruleScore(r))},
+                  'defaultConfiguration': {'level': _level(r.score)},
                   'properties': {
-                    'security-severity': _ruleScore(r).toStringAsFixed(1),
+                    'security-severity': r.score.toStringAsFixed(1),
                     'tags': ['security', 'cryptography', 'post-quantum'],
                     'precision': 'high',
                   },
@@ -38,6 +47,7 @@ Map<String, Object?> buildSarif(ScanResult result) {
             ],
           },
         },
+        'properties': {'pqAuditVerdict': result.verdict.label},
         'results': [
           for (final f in issues)
             {
@@ -56,11 +66,7 @@ Map<String, Object?> buildSarif(ScanResult result) {
                   },
                 },
               ],
-              'partialFingerprints': {
-                // Stable across line shifts within a file.
-                'pqAudit/v1':
-                    '${f.effectiveRule!.id}:${f.path}:${f.algorithm?.id ?? 'pin'}:${f.detector}',
-              },
+              'partialFingerprints': {'pqAudit/v1': fingerprint(f)},
               'properties': {
                 'quantumRiskScore': f.riskScore,
                 'confidence': f.confidence.name,
@@ -79,14 +85,6 @@ String _message(Finding f) {
   return '$what. Quantum-risk score ${f.riskScore.toStringAsFixed(1)} '
       '(${f.severity.name}), confidence ${f.confidence.name}.';
 }
-
-double _ruleScore(Rule r) => switch (r) {
-  Rule.vulnerableKeyExchange => 9.0,
-  Rule.vulnerableSignature => 7.0,
-  Rule.vulnerableUnknown => 6.0,
-  Rule.classicallyBroken => 7.5,
-  Rule.certificatePinning => 3.0,
-};
 
 String _level(double score) => score >= 7.0
     ? 'error'

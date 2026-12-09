@@ -1,3 +1,13 @@
+# .pubignore replaces .gitignore for `dart pub publish`, so generated output is repeated here.
+build/
+coverage/
+doc/api/
+*.cdx.json
+*.sarif
+*.log
+scan.err
+__pycache__/
+
 tool/
 .github/
 test/fixtures/

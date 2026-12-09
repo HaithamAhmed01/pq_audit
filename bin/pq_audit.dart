@@ -6,7 +6,8 @@ import 'package:pq_audit/pq_audit.dart';
 import 'package:pq_audit/src/safe_write.dart';
 
 /// Exit codes: 0 clean or below threshold, 1 findings at or above
-/// `--fail-on`, 2 usage or I/O error.
+/// `--fail-on` or a verdict short of PQ-READY under `--require-pq-ready`,
+/// 2 usage or I/O error.
 Future<void> main(List<String> args) async {
   exitCode = await run(args, stdout, stderr);
 }
@@ -20,6 +21,11 @@ Future<int> run(List<String> args, IOSink out, IOSink err) async {
       allowed: ['none', 'low', 'medium', 'high', 'critical'],
       defaultsTo: 'none',
       help: 'Exit 1 when a finding reaches this severity.',
+    )
+    ..addFlag(
+      'require-pq-ready',
+      negatable: false,
+      help: 'Exit 1 unless the verdict is PQ-READY.',
     )
     ..addOption('max-files', defaultsTo: '100000', help: 'File count limit.')
     ..addFlag('quiet', abbr: 'q', negatable: false, help: 'No text report.')
@@ -77,7 +83,9 @@ Future<int> run(List<String> args, IOSink out, IOSink err) async {
 
   final threshold = Severity.values.byName(opts.option('fail-on')!);
   final failed =
-      threshold != Severity.none && result.maxSeverity.index >= threshold.index;
+      (threshold != Severity.none &&
+          result.maxSeverity.index >= threshold.index) ||
+      (opts.flag('require-pq-ready') && result.verdict != Verdict.pqReady);
   return failed ? 1 : 0;
 }
 

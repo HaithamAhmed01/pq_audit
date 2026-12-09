@@ -106,6 +106,9 @@ Map<String, Object?> buildCbom(ScanResult result, {DateTime? now}) {
         'name': result.projectName,
         if (result.projectVersion != null) 'version': result.projectVersion,
       },
+      'properties': [
+        {'name': 'pq_audit:verdict', 'value': result.verdict.label},
+      ],
     },
     'components': components,
     if (dependencies.isNotEmpty) 'dependencies': dependencies,

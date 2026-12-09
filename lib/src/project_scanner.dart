@@ -39,6 +39,41 @@ final class ScanResult {
     Severity.none,
     (m, f) => f.severity.index > m.index ? f.severity : m,
   );
+
+  /// Reasons a result without issues still cannot be called [Verdict.pqReady].
+  List<String> get gaps => [
+    if (!findings.any((f) => f.algorithm != null && f.effectiveRule == null))
+      'no post-quantum use detected',
+    if (warnings.isNotEmpty) 'scan incomplete (see warnings)',
+    ...{
+      for (final l in libraries)
+        if (l.kind == LibraryKind.classical)
+          'classical package ${l.name} in pubspec.lock, its use not traced',
+    },
+  ];
+
+  Verdict get verdict => issues.isNotEmpty
+      ? Verdict.vulnerable
+      : gaps.isEmpty
+      ? Verdict.pqReady
+      : Verdict.unverified;
+}
+
+/// Overall result of a scan. "No findings" alone is [unverified], never safe.
+enum Verdict {
+  /// Classical or broken cryptography was found.
+  vulnerable('VULNERABLE'),
+
+  /// Nothing classical found, but the scan cannot show post-quantum readiness.
+  unverified('UNVERIFIED'),
+
+  /// Post-quantum use found, nothing classical, complete scan, no untraced
+  /// classical package. Still excludes TLS inside dependencies and the OS,
+  /// algorithms chosen at runtime, and the server side.
+  pqReady('PQ-READY');
+
+  const Verdict(this.label);
+  final String label;
 }
 
 /// Walks a project and runs every scanner.
@@ -85,8 +120,25 @@ final class ProjectScanner {
 
     const dart = DartScanner();
     const native = NativeScanner();
+    final libraryImports = <String, Set<String>>{};
+    final parts =
+        <({File file, String rel, String library, List<Finding> findings})>[];
+
+    String? read(File file, String rel) {
+      try {
+        if (file.lengthSync() > maxFileBytes) {
+          warnings.add('$rel: skipped, larger than $maxFileBytes bytes');
+          return null;
+        }
+        return utf8.decode(file.readAsBytesSync(), allowMalformed: true);
+      } on FileSystemException catch (err) {
+        warnings.add('$rel: cannot read (${err.message})');
+        return null;
+      }
+    }
 
     final pending = <Directory>[Directory(root)];
+    walk:
     while (pending.isNotEmpty) {
       final dir = pending.removeLast();
       final List<FileSystemEntity> entries;
@@ -109,24 +161,27 @@ final class ProjectScanner {
         final isLock = name == 'pubspec.lock';
         if (!isDart && !isLock && !NativeScanner.handles(rel)) continue;
 
-        if (++files > maxFiles) {
+        if (files == maxFiles) {
           warnings.add('stopped after $maxFiles files; raise --max-files');
-          return _result(root, findings, libraries, files - 1, warnings);
+          break walk;
         }
-        final String content;
-        try {
-          if (e.lengthSync() > maxFileBytes) {
-            warnings.add('$rel: skipped, larger than $maxFileBytes bytes');
-            continue;
-          }
-          content = utf8.decode(e.readAsBytesSync(), allowMalformed: true);
-        } on FileSystemException catch (err) {
-          warnings.add('$rel: cannot read (${err.message})');
-          continue;
-        }
+        files++;
+        final content = read(e, rel);
+        if (content == null) continue;
         try {
           if (isDart) {
-            findings.addAll(dart.scan(rel, content));
+            final r = dart.scanWithDirectives(rel, content);
+            if (r.partOf case final library?) {
+              parts.add((
+                file: e,
+                rel: rel,
+                library: library,
+                findings: r.findings,
+              ));
+            } else {
+              libraryImports[rel] = r.imports;
+              findings.addAll(r.findings);
+            }
           } else if (isLock) {
             libraries.addAll(scanLockfile(rel, content));
           } else {
@@ -136,6 +191,17 @@ final class ProjectScanner {
           warnings.add('$rel: not scanned (${_describe(err)})');
         }
       }
+    }
+    // Only a part whose library imports something can gain findings; the
+    // path comes from the walk, so the re-read follows no new link.
+    for (final part in parts) {
+      final imports = libraryImports[part.library] ?? const {};
+      final content = imports.isEmpty ? null : read(part.file, part.rel);
+      findings.addAll(
+        content == null
+            ? part.findings
+            : dart.scan(part.rel, content, libraryImports: imports),
+      );
     }
     return _result(root, findings, libraries, files, warnings);
   }

@@ -15,6 +15,7 @@ enum Rule {
         'algorithm. Recorded traffic can be decrypted later '
         '(harvest-now-decrypt-later). Migrate to ML-KEM-768 or a hybrid such '
         'as X25519MLKEM768 / X-Wing.',
+    9.0,
   ),
   vulnerableSignature(
     'PQA002',
@@ -24,6 +25,7 @@ enum Rule {
         'cryptographically relevant quantum computer exists. Plan migration '
         'to ML-DSA-65 (FIPS 204), or a hybrid ECDSA + ML-DSA signature while '
         'verifiers are upgraded.',
+    7.0,
   ),
   vulnerableUnknown(
     'PQA003',
@@ -32,6 +34,7 @@ enum Rule {
     'An RSA or elliptic-curve key is created or loaded, but its use '
         '(signing or key agreement) could not be determined. Review it and '
         'plan migration to ML-KEM / ML-DSA.',
+    6.0,
   ),
   classicallyBroken(
     'PQA004',
@@ -40,6 +43,7 @@ enum Rule {
     'MD5, SHA-1, DES/3DES and RC4 are broken or deprecated today, without '
         'a quantum computer. Replace with SHA-256/SHA-3 or AES-GCM / '
         'ChaCha20-Poly1305.',
+    7.5,
   ),
   certificatePinning(
     'PQA005',
@@ -49,13 +53,22 @@ enum Rule {
         'the server migrates to post-quantum or hybrid certificates these '
         'pins must be rotated in a coordinated release, or the app stops '
         'connecting. Record them in the migration plan.',
+    3.0,
   );
 
-  const Rule(this.id, this.name, this.title, this.help);
+  const Rule(this.id, this.name, this.title, this.help, this.score);
   final String id;
   final String name;
   final String title;
   final String help;
+
+  /// Quantum-risk score, 0.0 to 10.0, in the CVSS-like scale GitHub code
+  /// scanning reads from `security-severity`.
+  ///
+  /// Key exchange and encryption score higher than signatures because of
+  /// harvest-now-decrypt-later: traffic recorded today is decrypted later,
+  /// while a signature only has to resist forgery until it is verified.
+  final double score;
 
   static Rule forAlgorithm(Algorithm a) => switch (a.risk) {
     QuantumRisk.classicallyBroken => Rule.classicallyBroken,
@@ -110,10 +123,7 @@ final class Finding {
     return Rule.forAlgorithm(a);
   }
 
-  double get riskScore {
-    if (rule == Rule.certificatePinning) return 3.0;
-    return algorithm?.riskScore ?? 0.0;
-  }
+  double get riskScore => effectiveRule?.score ?? 0.0;
 
   Severity get severity => Severity.fromScore(riskScore);
 }

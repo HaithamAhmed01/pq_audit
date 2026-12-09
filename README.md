@@ -45,14 +45,32 @@ a signature only has to resist forgery until it is verified.
 Post-quantum and hybrid use is recorded in the CBOM as inventory and never
 raises an alert.
 
+## Verdict
+
+Every scan ends with one verdict, also written to the SARIF run
+(`properties.pqAuditVerdict`) and the CBOM (`metadata.properties`,
+`pq_audit:verdict`):
+
+| Verdict | Meaning |
+|---|---|
+| `VULNERABLE` | Classical or broken cryptography was found. |
+| `UNVERIFIED` | Nothing classical was found, but readiness cannot be shown: no post-quantum use detected, the scan was incomplete, or a classical package sits in `pubspec.lock` with no traced use. The reasons are listed. |
+| `PQ-READY` | Post-quantum use found, nothing classical, complete scan, no untraced classical package. |
+
+An empty result is `UNVERIFIED`, never safe. `PQ-READY` is the strongest
+claim a static scan can make. It does **not** cover TLS inside dependencies
+and the OS, algorithms chosen at runtime, or the server side (see "Limits").
+
 ## CI
 
 ```sh
 dart run pq_audit --sarif pq_audit.sarif --fail-on critical
+dart run pq_audit --require-pq-ready   # gate on the verdict
 ```
 
 Exit codes: `0` clean or below `--fail-on`, `1` a finding reached
-`--fail-on`, `2` usage or I/O error. On pull requests from forks, install the tool with
+`--fail-on` or `--require-pq-ready` was given and the verdict is not
+`PQ-READY`, `2` usage or I/O error. On pull requests from forks, install the tool with
 `dart pub global activate pq_audit <version>` instead of `dart run`:
 `dart run` resolves the PR's own `pubspec.yaml`, which the PR author can
 point at a package they control. A GitHub Actions example that uploads
@@ -83,8 +101,9 @@ the SARIF to code scanning is in
 
 ## Limits — what it does not guarantee
 
-A clean report means *no direct use of a known API was found*. It does not
-mean the app is quantum-safe.
+A report without findings means *no direct use of a known API was found*,
+and its verdict is `UNVERIFIED`. Even `PQ-READY` does not mean the app is
+quantum-safe.
 
 - **Static, syntactic matching.** Dart is parsed with the analyzer (comments
   and strings are told apart from code), but types are not resolved. Kotlin,
@@ -95,8 +114,10 @@ mean the app is quantum-safe.
   `dart:io`, `http`, `dio`, OkHttp, URLSession) is not traced. Packages are
   listed from `pubspec.lock`; their internals are not scanned.
 - **Generic names are gated.** `X25519`, `Ecdh`, `RSA` and similar are reported
-  only when the file imports the library that defines them. Code that
-  re-exports those classes through its own library is missed.
+  only when the file, or the library a `part` file belongs to, imports the
+  library that defines them. Code that re-exports those classes through its
+  own library is missed, and so is a part declared with
+  `part of some.library.name;` instead of a URI.
 - **Symmetric primitives are not inventoried** in this version (AES, SHA-2,
   HMAC), except the classically broken ones.
 - **Not a substitute** for a cryptographic review, a TLS configuration test

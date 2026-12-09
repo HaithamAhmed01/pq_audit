@@ -1,6 +1,7 @@
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/token.dart';
+import 'package:path/path.dart' as p;
 
 import '../algorithm.dart';
 import '../finding.dart';
@@ -14,15 +15,48 @@ import '../finding.dart';
 final class DartScanner {
   const DartScanner();
 
-  List<Finding> scan(String relativePath, String content) {
+  List<Finding> scan(
+    String relativePath,
+    String content, {
+    Set<String> libraryImports = const {},
+  }) => scanWithDirectives(
+    relativePath,
+    content,
+    libraryImports: libraryImports,
+  ).findings;
+
+  /// Like [scan], plus the file's own import URIs and, for a part file, the
+  /// root-relative path of its library. A part has no imports of its own, so
+  /// `ProjectScanner` rescans it with its library's as [libraryImports].
+  // shortcut: `part of some.name;` and `package:` part-of URIs are not
+  // resolved, so such parts keep their import-less scan. Map library names
+  // too if users report misses.
+  ({List<Finding> findings, Set<String> imports, String? partOf})
+  scanWithDirectives(
+    String relativePath,
+    String content, {
+    Set<String> libraryImports = const {},
+  }) {
     final result = parseString(content: content, throwIfDiagnostics: false);
+    final directives = result.unit.directives;
     final imports = <String>{
-      for (final d in result.unit.directives)
+      for (final d in directives)
         if (d is NamespaceDirective) ?d.uri.stringValue,
     };
+    final partOfUri = directives
+        .whereType<PartOfDirective>()
+        .firstOrNull
+        ?.uri
+        ?.stringValue;
+    final partOf = partOfUri == null || partOfUri.contains(':')
+        ? null
+        : p.posix.normalize(
+            p.posix.join(p.posix.dirname(relativePath), partOfUri),
+          );
+    final allImports = {...imports, ...libraryImports};
     final libs = {
       for (final e in _libraryPrefixes.entries)
-        if (imports.any((i) => e.value.any(i.startsWith))) e.key,
+        if (allImports.any((i) => e.value.any(i.startsWith))) e.key,
     };
 
     final findings = <Finding>[];
@@ -54,7 +88,7 @@ final class DartScanner {
       if (m != null) add(t, m);
       t = t.next!;
     }
-    return findings;
+    return (findings: findings, imports: imports, partOf: partOf);
   }
 }
 
@@ -89,9 +123,9 @@ const _libraryPrefixes = <String, List<String>>{
   ],
 };
 
-/// An identifier rule. [lib] null means the name is distinctive enough to
-/// report without its import, at medium confidence.
-typedef _IdRule = ({Algorithm algorithm, String? lib, bool requiresImport});
+/// An identifier rule. Without [requiresImport] the name is distinctive
+/// enough to report without its import, at medium confidence.
+typedef _IdRule = ({Algorithm algorithm, String lib, bool requiresImport});
 
 _IdRule _r(Algorithm a, String lib, {bool requiresImport = false}) =>
     (algorithm: a, lib: lib, requiresImport: requiresImport);

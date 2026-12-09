@@ -1,8 +1,28 @@
+# Dart / pub
 .dart_tool/
+.packages
 build/
 !test/fixtures/sample_app/build/
+coverage/
+doc/api/
+
+# Tool output (generated reports)
 *.cdx.json
 *.sarif
+*.log
+scan.err
+
+# Python (tool/validate_schemas.py)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
 
 # Local security review reports (not for the repo or pub.dev)
 security_review/

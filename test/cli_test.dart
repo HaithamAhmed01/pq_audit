@@ -58,6 +58,12 @@ void main() {
     expect(r.exitCode, 0);
   });
 
+  test('--require-pq-ready exits 1 unless PQ-READY', () async {
+    final r = await cli(['test/fixtures/sample_app', '--require-pq-ready']);
+    expect(r.exitCode, 1);
+    expect(r.stdout, contains('Verdict: VULNERABLE'));
+  });
+
   test('usage errors exit 2', () async {
     expect((await cli(['--fail-on', 'bogus'])).exitCode, 2);
     expect((await cli(['a', 'b'])).exitCode, 2);

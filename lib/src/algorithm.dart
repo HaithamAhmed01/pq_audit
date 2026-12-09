@@ -1,3 +1,5 @@
+import 'finding.dart';
+
 /// How an algorithm holds up against a cryptographically relevant quantum
 /// computer (CRQC).
 enum QuantumRisk {
@@ -56,20 +58,10 @@ final class Algorithm {
   final String? parameterSet;
   final String? oid;
 
-  /// Per-finding quantum-risk score, 0.0 (none) to 10.0 (critical), in the
-  /// CVSS-like scale GitHub code scanning reads from `security-severity`.
-  ///
-  /// Key exchange and encryption score higher than signatures because of
-  /// harvest-now-decrypt-later: traffic recorded today is decrypted later,
-  /// while a signature only has to resist forgery until it is verified.
+  /// Quantum-risk score of its [Rule], 0.0 for post-quantum and hybrid.
   double get riskScore => switch (risk) {
-    QuantumRisk.vulnerable => switch (primitive) {
-      Primitive.keyAgree || Primitive.pke || Primitive.kem => 9.0,
-      Primitive.signature => 7.0,
-      _ => 6.0,
-    },
-    QuantumRisk.classicallyBroken => 7.5,
     QuantumRisk.hybrid || QuantumRisk.resistant => 0.0,
+    _ => Rule.forAlgorithm(this).score,
   };
 }
 

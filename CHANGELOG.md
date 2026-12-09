@@ -1,3 +1,10 @@
+## Unreleased
+
+- Scan verdict: `VULNERABLE`, `UNVERIFIED` or `PQ-READY`, in the terminal
+  report, SARIF run properties and CBOM metadata. An empty result is
+  `UNVERIFIED`, never safe.
+- `--require-pq-ready`: exit 1 unless the verdict is `PQ-READY`.
+
 ## 0.1.0
 
 - Initial release: Dart, Kotlin/Java, Swift/Objective-C, network security

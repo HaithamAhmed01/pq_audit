@@ -22,6 +22,7 @@ void main() {
       expect(result.filesScanned, 7);
       expect(result.warnings, isEmpty);
       expect(result.maxSeverity, Severity.critical);
+      expect(result.verdict, Verdict.vulnerable);
     });
 
     test('findings are sorted and paths are relative posix', () {
@@ -78,6 +79,80 @@ void main() {
         expect(r.warnings.single, contains('stopped after 2'));
       });
 
+      test('part files inherit their library imports', () {
+        write(
+          'lib/main.dart',
+          "import 'package:cryptography/cryptography.dart';\n"
+              "part 'src/keys.dart';",
+        );
+        write(
+          'lib/src/keys.dart',
+          "part of '../main.dart';\nfinal a = X25519();",
+        );
+        final r = const ProjectScanner().scan(tmp.path);
+        expect(r.findings.single.algorithm, Algorithms.x25519);
+        expect(r.findings.single.path, 'lib/src/keys.dart');
+      });
+
+      test('identical calls in one file get distinct SARIF fingerprints', () {
+        write(
+          'lib/s.dart',
+          "import 'package:pointycastle/export.dart';\n"
+              'final a = RSASigner;\nfinal b = RSASigner;',
+        );
+        final run =
+            (buildSarif(const ProjectScanner().scan(tmp.path))['runs'] as List)
+                    .single
+                as Map;
+        final prints = [
+          for (final r in run['results'] as List)
+            ((r as Map)['partialFingerprints'] as Map)['pqAudit/v1'],
+        ];
+        expect(prints, hasLength(2));
+        expect(prints.toSet(), hasLength(2));
+      });
+
+      test('verdict: empty project is UNVERIFIED, never safe', () {
+        write('lib/a.dart', 'void main() {}');
+        final r = const ProjectScanner().scan(tmp.path);
+        expect(r.verdict, Verdict.unverified);
+        expect(r.gaps, ['no post-quantum use detected']);
+        expect(buildText(r), contains('Verdict: UNVERIFIED'));
+      });
+
+      test('verdict: PQ use only is PQ-READY', () {
+        write('lib/a.dart', "final alg = 'ML-KEM-768';");
+        final r = const ProjectScanner().scan(tmp.path);
+        expect(r.issues, isEmpty);
+        expect(r.verdict, Verdict.pqReady);
+        final run = (buildSarif(r)['runs'] as List).single as Map;
+        expect((run['properties'] as Map)['pqAuditVerdict'], 'PQ-READY');
+        final meta = buildCbom(r)['metadata'] as Map;
+        expect(meta['properties'], [
+          {'name': 'pq_audit:verdict', 'value': 'PQ-READY'},
+        ]);
+      });
+
+      test('verdict: PQ use with an incomplete scan is UNVERIFIED', () {
+        write('lib/a.dart', "final alg = 'ML-KEM-768';");
+        write('lib/big.dart', 'x' * 2000);
+        final r = const ProjectScanner(maxFileBytes: 1000).scan(tmp.path);
+        expect(r.verdict, Verdict.unverified);
+        expect(r.gaps, ['scan incomplete (see warnings)']);
+      });
+
+      test('verdict: classical use beats PQ use', () {
+        write(
+          'lib/a.dart',
+          "import 'package:pointycastle/export.dart';\n"
+              "final s = RSASigner;\nfinal alg = 'ML-KEM-768';",
+        );
+        expect(
+          const ProjectScanner().scan(tmp.path).verdict,
+          Verdict.vulnerable,
+        );
+      });
+
       test('broken lockfile is a warning, not a crash', () {
         write('pubspec.lock', 'packages: [');
         final r = const ProjectScanner().scan(tmp.path);
@@ -113,6 +188,17 @@ final c = 'ML-KEM is used with password hunter2';
           1,
           2,
         ], reason: 'prose mentioning ML-KEM is not a finding');
+        expect(jsonEncode(buildCbom(r)), isNot(contains('hunter2')));
+      });
+
+      test('native getInstance arguments are redacted, not echoed', () {
+        write(
+          'android/app/src/main/kotlin/A.kt',
+          'val s = Signature.getInstance("SHA256withRSA token=hunter2")\n',
+        );
+        final r = const ProjectScanner().scan(tmp.path);
+        expect(r.findings, hasLength(1));
+        expect(jsonEncode(buildSarif(r)), isNot(contains('hunter2')));
         expect(jsonEncode(buildCbom(r)), isNot(contains('hunter2')));
       });
 

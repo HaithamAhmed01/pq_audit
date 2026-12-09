@@ -48,6 +48,11 @@ const _classicalAsym = [
   Algorithms.ecdh,
 ];
 
+const _cryptographyPackage = (
+  LibraryKind.classical,
+  [..._classicalAsym, Algorithms.x25519, Algorithms.ed25519],
+);
+
 const _knownPackages = <String, _Known>{
   'pointycastle': (
     LibraryKind.classical,
@@ -59,22 +64,10 @@ const _knownPackages = <String, _Known>{
       Algorithms.sha1,
     ],
   ),
-  'cryptography': (
-    LibraryKind.classical,
-    [..._classicalAsym, Algorithms.x25519, Algorithms.ed25519],
-  ),
-  'cryptography_plus': (
-    LibraryKind.classical,
-    [..._classicalAsym, Algorithms.x25519, Algorithms.ed25519],
-  ),
-  'cryptography_flutter': (
-    LibraryKind.classical,
-    [..._classicalAsym, Algorithms.x25519, Algorithms.ed25519],
-  ),
-  'cryptography_flutter_plus': (
-    LibraryKind.classical,
-    [..._classicalAsym, Algorithms.x25519, Algorithms.ed25519],
-  ),
+  'cryptography': _cryptographyPackage,
+  'cryptography_plus': _cryptographyPackage,
+  'cryptography_flutter': _cryptographyPackage,
+  'cryptography_flutter_plus': _cryptographyPackage,
   'webcrypto': (LibraryKind.classical, _classicalAsym),
   'encrypt': (LibraryKind.classical, _classicalAsym),
   'fast_rsa': (

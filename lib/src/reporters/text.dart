@@ -14,7 +14,7 @@ String buildText(ScanResult result) {
   b.writeln();
 
   if (issues.isEmpty) {
-    b.writeln('No quantum-vulnerable or broken cryptography detected.');
+    b.writeln('No direct use of classical or broken cryptography detected.');
   } else {
     for (final s in Severity.values.reversed) {
       final group = issues.where((f) => f.severity == s).toList();
@@ -50,6 +50,18 @@ String buildText(ScanResult result) {
     b.writeln('warning: $w');
   }
   b.writeln();
+  b.writeln('Verdict: ${result.verdict.label}');
+  if (result.verdict == Verdict.unverified) {
+    for (final g in result.gaps) {
+      b.writeln('  - $g');
+    }
+  }
+  if (result.verdict == Verdict.pqReady) {
+    b.writeln(
+      '  Not covered: TLS inside dependencies and the OS, algorithms chosen '
+      'at runtime, the server side.',
+    );
+  }
   b.writeln(
     'Max severity: ${result.maxSeverity.name}. '
     'Static analysis finds direct API use only; see README "Limits".',
