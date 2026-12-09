@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Shalaby-VBS/pq_audit/assets/banner.png" alt="pq_audit: Cryptography Bill of Materials for Dart and Flutter apps" width="100%">
+  <img src="../assets/banner.png" alt="pq_audit: Cryptography Bill of Materials for Dart and Flutter apps" width="100%">
 </p>
 
 <p align="center">
