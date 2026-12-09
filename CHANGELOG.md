@@ -1,3 +1,7 @@
+## 0.1.1
+
+- Add `issue_tracker` to the pubspec, linking pub.dev to GitHub issues.
+
 ## 0.1.0
 
 - Initial release: Dart, Kotlin/Java, Swift/Objective-C, network security
